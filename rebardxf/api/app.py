@@ -10,6 +10,7 @@ Endpoints:
 from __future__ import annotations
 import base64
 import logging
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -44,6 +45,7 @@ class ColumnSectionRequest(BaseModel):
     db_stirrup_mm: float = 10.0
     fc_MPa: float = 28.0
     Fy_MPa: float = 420.0
+    s_stirrup_mm: float | None = None
 
 
 class BeamSectionRequest(BaseModel):
@@ -88,6 +90,12 @@ class WallSectionRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+def _safe_filename(label: str) -> str:
+    """Nombre de fichero sin rutas: `label` lo escribe el cliente."""
+    stem = re.sub(r"[^\w.-]+", "_", label).strip("._")[:80]
+    return f"{stem or 'plano'}.dxf"
+
+
 def _respond(meta: dict[str, Any], fmt: str) -> Any:
     """Empaqueta la respuesta como file o JSON con base64."""
     path = Path(meta["path"])
@@ -131,7 +139,7 @@ def post_column(
 ) -> Any:
     """Genera seccion de columna."""
     inp = ColumnSectionInput(**req.model_dump())
-    tmp = Path(tempfile.mkdtemp()) / f"{req.label}.dxf"
+    tmp = Path(tempfile.mkdtemp()) / _safe_filename(req.label)
     meta = _handle(draw_column_section, inp, tmp)
     return _respond(meta, format)
 
@@ -143,7 +151,7 @@ def post_beam(
 ) -> Any:
     """Genera seccion de viga."""
     inp = BeamSectionInput(**req.model_dump())
-    tmp = Path(tempfile.mkdtemp()) / f"{req.label}.dxf"
+    tmp = Path(tempfile.mkdtemp()) / _safe_filename(req.label)
     meta = _handle(draw_beam_section, inp, tmp)
     return _respond(meta, format)
 
@@ -167,7 +175,7 @@ def post_wall(
 ) -> Any:
     """Genera seccion de muro estructural."""
     inp = WallSectionInput(**req.model_dump())
-    tmp = Path(tempfile.mkdtemp()) / f"{req.label}.dxf"
+    tmp = Path(tempfile.mkdtemp()) / _safe_filename(req.label)
     meta = _handle(draw_wall_section, inp, tmp)
     return _respond(meta, format)
 

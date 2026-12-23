@@ -16,6 +16,8 @@ from typing import Any, Sequence
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
+from .bar_layout import perimeter_bars
+
 
 @dataclass(frozen=True)
 class ColumnStorySpec:
@@ -185,20 +187,10 @@ class ColumnScheduleDrawer:
                         f"spec.n_bars must be an even integer >= 4 for symmetric column reinforcement, got {spec.n_bars} for {spec.column_tag}"
                     )
 
-                _add_circle((sx_left, sy_bot), bar_r)
-                _add_circle((sx_right, sy_bot), bar_r)
-                _add_circle((sx_right, sy_top), bar_r)
-                _add_circle((sx_left, sy_top), bar_r)
-
-                # Barras intermedias si n_bars > 4: repartir simétricamente (n_bars - 4)/2 en cada cara
-                n_side_bars = (spec.n_bars - 4) // 2
-                if n_side_bars > 0:
-                    for eb in range(1, n_side_bars + 1):
-                        frac = eb / (n_side_bars + 1)
-                        # Distribuir en las caras principales superior e inferior
-                        bx = sx_left + frac * (sx_right - sx_left)
-                        _add_circle((bx, sy_bot), bar_r)
-                        _add_circle((bx, sy_top), bar_r)
+                # Mismo reparto que `ColumnDetail`, a la escala de la celda
+                for x, y, _ in perimeter_bars(bw, bh, spec.cover_mm + spec.stirrup_db_mm,
+                                              [(spec.db_mm, spec.n_bars)]):
+                    _add_circle((x_left + x * s_factor, y_bot + y * s_factor), bar_r)
 
                 # Rótulos textuales inferiores en la celda
                 txt_y1 = row_y0 + self.cell_h * 0.22
@@ -223,6 +215,7 @@ class ColumnScheduleDrawer:
 
     def render_to_file(self, filepath: str | Path) -> ColumnScheduleStats:
         doc = ezdxf.new("R2010")
+        doc.units = ezdxf.units.MM
         stats = self.draw_to_doc(doc)
         doc.saveas(str(filepath))
         return stats

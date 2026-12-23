@@ -40,7 +40,7 @@ Más casos en [`examples/`](examples).
 
 - Dimensionar: no calcula A_s, anclajes ni solapes; dibuja y reparte lo que recibe y comprueba separaciones y cuantías mínimas.
 - Planos de ejecución completos con detalles constructivos (nudos, esperas, juntas): genera piezas y cuadros, no un BIM.
-- Secciones con diámetros mezclados en una capa, ni pilares circulares.
+- Pilares circulares, horquillas ni cercos interiores.
 - Sustituir la revisión del plano: el estado `REQUIERE_REVISION` existe para que alguien lo mire.
 
 El detalle está en [docs/LIMITACIONES.md](docs/LIMITACIONES.md).

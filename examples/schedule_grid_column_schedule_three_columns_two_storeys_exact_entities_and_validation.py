@@ -53,7 +53,7 @@ def main() -> None:
             ColumnScheduleDrawer(["X"], ["S"], {("S", "X"): ColumnStorySpec("X", "S", 400, 400, bad, 16)}).render_to_file(OUT / "x.dxf")
         except ValueError as exc:
             print(f"  n_bars = {bad} ({msg}) → ValueError: {str(exc)[:70]}…")
-    print("\nLa miniatura reparte las barras intermedias solo en las caras superior e inferior: para 12Ø25 dibuja 4 esquinas + 4 + 4; el pilar rectangular 600 × 400 con 10 barras sale con 3 intermedias por cara larga. "
+    print("\nLa miniatura usa el mismo reparto que `ColumnDetail`: 12Ø25 en 500 × 500 da 4 barras por cara; el pilar 600 × 400 con 10 barras, 4 en cada cara larga y 3 en cada corta. "
           "Es un cuadro de obra (dimensiones en cm, estribo en cm), no un despiece: el despiece va en `column_rebar_detail`.")
 
 

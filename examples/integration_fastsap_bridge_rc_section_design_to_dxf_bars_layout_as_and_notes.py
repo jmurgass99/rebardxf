@@ -37,7 +37,7 @@ def main() -> None:
     viga = RCSectionDesign("V-7", b_mm=300.0, h_mm=500.0, cover_mm=30.0, bars=bars, tie_diameter_mm=10.0, tie_spacing_mm=100.0, concrete_fc_MPa=28.0, steel_fy_MPa=420.0)
     r2 = draw_section_dxf(viga, str(OUT / "V-7_bridge.dxf"))
     radios = sorted({round(c.dxf.radius, 1) for c in ezdxf.readfile(str(OUT / "V-7_bridge.dxf")).modelspace().query("CIRCLE")})
-    print(f"\nViga V-7 con barras colocadas a mano (2Ø20 + 1Ø16 abajo, 2Ø16 arriba): A_s = {r2.total_As_mm2:.0f} mm²; radios dibujados {radios} mm → aquí sí se respeta cada diámetro (lo que `BeamDetail` no hace)")
+    print(f"\nViga V-7 con barras colocadas a mano (2Ø20 + 1Ø16 abajo, 2Ø16 arriba): A_s = {r2.total_As_mm2:.0f} mm²; radios dibujados {radios} mm → se respeta cada diámetro y cada posición")
     print("  Aviso: la anotación del bloque de texto dice «5 bars phi20» tomando el Ø de la primera barra; con diámetros mezclados hay que leer A_s, no esa línea.")
     for kwargs, desc in ((dict(n_bars_x=1, n_bars_y=2), "n_bars_x = 1"), (dict(cover_mm=200.0), "recubrimiento + estribo + barra ≥ b/2"), (dict(b_mm=-1.0), "b negativo")):
         base = dict(section_id="X", b_mm=300.0, h_mm=400.0, cover_mm=40.0, n_bars_x=2, n_bars_y=2, bar_dia_mm=16.0, tie_dia_mm=8.0, tie_spacing_mm=150.0)

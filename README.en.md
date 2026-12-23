@@ -40,7 +40,7 @@ More cases in [`examples/`](examples).
 
 - Design: it does not calculate A_s, anchorage or laps; it draws and distributes what it receives and checks spacing and minimum ratios.
 - Full construction drawings with details (joints, starter bars, construction joints): it generates parts and schedules, not a BIM.
-- Sections with mixed diameters in one layer, or circular columns.
+- Circular columns, crossties or inner ties.
 - Replace review of the drawing: the `REQUIERE_REVISION` status exists so someone looks at it.
 
 Details are in [docs/LIMITACIONES.md](docs/LIMITACIONES.md) (in Spanish).

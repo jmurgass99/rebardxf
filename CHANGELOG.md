@@ -1,5 +1,19 @@
 # Changelog
 
+## Sin publicar
+
+Correcciones de la auditoría. **Cambian los planos generados**: vuelve a generar los anteriores.
+
+- Pilares: un cuadrado con 8, 12, 16 o 20 barras lleva las mismas en cada cara (antes 8Ø20 salía 4+4, sin intermedias arriba ni abajo). El cuadro de pilares usa el mismo reparto (`bar_layout.py`).
+- Diámetros mezclados en pilar y viga: cada barra con el suyo y rótulo «4Ø25+4Ø16» (antes «8Ø25»).
+- Zapatas: `As_x` se dibuja paralela a X y se reparte a lo largo de L (antes, al revés), también en el despiece. Rótulo con dirección.
+- Zapatas: sin armadura mínima el estado es `REQUIERE_REVISION`. Con EC2 hacen falta fck y fyk.
+- Los DXF declaran milímetros en `$INSUNITS` (antes metros). Las cotas verticales miden su longitud (antes 0).
+- API: `label` ya no puede escribir fuera de la carpeta temporal.
+- Alzado de pórtico: las barras de viga entran en los nudos.
+- Rótulos del cerco del pilar (`s_stirrup`) y del armado de la viga; aviso si una barra de la planilla no cubre el tramo dibujado.
+- `bend_deduction` rechaza dobleces de 180° o más; la cola de `hook_135` sale tangente al arco.
+
 ## 1.2.0 — 2026-11-01
 
 Correcciones encontradas al ejecutar los casos de uso del README.

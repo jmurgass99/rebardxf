@@ -2,7 +2,7 @@
 
 `layout_rebar_direction` convierte A_s [mm²/m] y Ø en una separación requerida s = A_b/A_s·1000, la
 acota entre s_mín (paso libre ≥ máx(Ø, 25 mm, 4/3·d_agg) en ACI; ≥ máx(Ø, 20, d_agg + 5) en EC2) y
-s_máx (3h ≤ 450 en ACI; 3h ≤ 400 en EC2) y devuelve n barras y la separación dibujada, de modo que
+s_máx (3h ≤ 450 en ACI; 3h ≤ 400 en EC2) y devuelve n barras y la separación dibujada, si el acero dispuesto llega al mínimo de la norma, de modo que
 barras, rótulo «Ø16 c/200» y cuadro coincidan por construcción. `FoundationPlan` dibuja las
 zapatas con ejes, pilar y parrilla, y `schedule_table` da el cuadro con el estado de cada una.
 
@@ -28,7 +28,7 @@ def main() -> None:
     for As in (600.0, 1150.0, 2400.0):
         for db in (12.0, 16.0, 25.0):
             for code in ("ACI318-19", "EC2"):
-                st, n, s_dib, s_rot, reason = layout_rebar_direction(2400.0, 600.0, As, db, 75.0, code, d_agg_mm=20.0)
+                st, n, s_dib, s_rot, reason = layout_rebar_direction(2400.0, 600.0, As, db, 75.0, code, d_agg_mm=20.0, fc_MPa=28.0, Fy_MPa=420.0)
                 Ab = math.pi * db ** 2 / 4
                 s_req = Ab / As * 1000
                 s_max = min(3 * 600.0, 450.0 if code.startswith("ACI") else 400.0)
@@ -48,7 +48,7 @@ def main() -> None:
     textos = [t.dxf.text for t in ezdxf.readfile(str(p)).modelspace().query("TEXT")]
     for row, f in zip(plan.schedule_table(), footings):
         i = textos.index(f.label)
-        rot = next((t for t in textos[i + 1:] if t.startswith("Ø")), "")
+        rot = textos[i + 2]  # etiqueta, dimensiones, armado
         dims = "%.1f × %.1f × %.1f" % (row["B_m"], row["L_m"], row["d_m"])
         as_txt = "%.0f / %.0f" % (row["As_x_mm2_m"], row["As_y_mm2_m"])
         print(f"  {row['label']:>6} {dims:>18} {as_txt:>13} {row['db_mm']:3.0f} {f.design_code:>9} {row['status']:>17}  {rot}")

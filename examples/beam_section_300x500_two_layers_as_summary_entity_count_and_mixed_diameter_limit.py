@@ -1,11 +1,10 @@
-"""Sección transversal de una viga 300 × 500 con dos capas de armado a DXF: posiciones de barra, A_s por capa, recuento de entidades y el límite con diámetros mezclados.
+"""Sección transversal de una viga 300 × 500 con dos capas de armado a DXF: posiciones de barra, A_s por capa, recuento de entidades y una capa con diámetros mezclados.
 
 `BeamDetail` dibuja el contorno de hormigón con tramado, el estribo al recubrimiento, las barras
 superiores e inferiores como círculos y el rótulo con A_s. Las posiciones en x se reparten en el
 ancho útil b − 2·(c + Ø_e + Ø/2). Se comprueba el DXF releído con ezdxf (líneas, círculos, textos,
-tramado) y con `verify`. Segundo caso: capa inferior 2Ø20 + 1Ø16 → el paquete dibuja los tres
-círculos con el primer diámetro del grupo (Ø20) aunque A_s sí suma los dos: es un límite del
-dibujo, no del cálculo.
+tramado) y con `verify`. Segundo caso: capa inferior 2Ø20 + 1Ø16 → cada barra sale con su
+diámetro, las Ø20 en los extremos.
 
 Ejecutar:  python examples/beam_section_300x500_two_layers_as_summary_entity_count_and_mixed_diameter_limit.py
 """
@@ -45,8 +44,8 @@ def main() -> None:
     p2 = OUT / "V-102_section.dxf"
     mixed.draw_section(str(p2))
     radios = sorted({round(c.dxf.radius, 1) for c in ezdxf.readfile(str(p2)).modelspace().query("CIRCLE")})
-    print(f"\nViga V-102 con capa inferior 2Ø20 + 1Ø16: A_s,inf = {mixed.as_bot():.1f} mm² (correcto), pero los radios dibujados son {radios} mm: "
-          f"las tres barras inferiores salen con Ø20 porque el dibujo usa el primer diámetro de cada capa. Para mezclar diámetros en el plano, usa `integration.fastsap_bridge.RCSectionDesign` (barra a barra).")
+    print(f"\nViga V-102 con capa inferior 2Ø20 + 1Ø16: A_s,inf = {mixed.as_bot():.1f} mm²; radios dibujados {radios} mm: "
+          f"las Ø20 van en los extremos y la Ø16 en el centro. Para otra colocación, usa `integration.fastsap_bridge.RCSectionDesign` (barra a barra).")
 
 
 if __name__ == "__main__":

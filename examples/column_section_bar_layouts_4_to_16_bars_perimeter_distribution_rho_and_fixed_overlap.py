@@ -50,7 +50,7 @@ def main() -> None:
           f"resumen: {rect.summary()['n_bars']} barras, Ø máx {rect.summary()['db_main_mm']:.0f}, A_g = {rect.summary()['Ag_mm2'] / 1e4:.0f} cm²")
     odd = ColumnDetail(b=500.0, h=500.0, cover=40.0, bars=[(20.0, 9)], db_stirrup=10.0)
     print(f"Caso impar 9Ø20: {len(odd._bar_positions)} posiciones, {len({(round(x, 6), round(y, 6)) for x, y in odd._bar_positions})} distintas: no hay reparto perimetral simétrico y la última se repite (documentado en el docstring).")
-    print("\nLas esquinas van siempre armadas y el resto se reparte por caras; con diámetros mezclados en `bars` se dibuja el mayor. Para pilares circulares o con dos estribos hace falta otro generador.")
+    print("\nLas esquinas van siempre armadas y el resto se reparte por caras; con diámetros mezclados en `bars` las mayores van a las esquinas y cada una se dibuja con el suyo. Para pilares circulares o con dos estribos hace falta otro generador.")
 
 
 if __name__ == "__main__":

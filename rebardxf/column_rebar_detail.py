@@ -82,6 +82,20 @@ def _place_text(msp, content: str, x: float, y: float, height: float,
         t.dxf.insert = (x, y)
 
 
+def short_bars_warning(bars, required_mm: float) -> str:
+    """Aviso si alguna barra es mas corta que el tramo que el plano le dibuja.
+
+    La longitud la da el usuario y puede ser correcta si hay empalmes, que aqui no
+    se modelan: por eso se avisa en el plano en vez de rechazar el dato.
+    """
+    cortas = [f"{b.mark} L={b.length_m:.2f} m" for b in bars
+              if b is not None and b.length_m * 1000 < required_mm - 5.0]
+    if not cortas:
+        return ""
+    return (f"REVISAR LONGITUD: {', '.join(cortas)} < {required_mm / 1000:.2f} m "
+            "DIBUJADOS (INDICAR EMPALME)")
+
+
 def _draw_elevation(msp, d: ColumnRebarDetail, x0: float, y0: float) -> None:
     """Vista frontal de la columna con altura H y barras longitudinales."""
     layer_c = "CONCRETO"
@@ -125,6 +139,9 @@ def _draw_elevation(msp, d: ColumnRebarDetail, x0: float, y0: float) -> None:
                     x_bar - 5, y0 + d.H_mm + 100,
                     height=80, layer="TEXTO",
                 )
+    aviso = short_bars_warning(d.longitudinal, d.H_mm - 2 * d.cover_mm)
+    if aviso:
+        _place_text(msp, aviso, x0, y0 - 400, height=80, layer="TEXTO")
     _place_text(msp, f"H = {int(d.H_mm)} mm", x0, y0 - 200,
                 height=120, layer="COTAS")
     _place_text(msp, f"ALZADO {d.name}", x0, y0 + d.H_mm + 400,
@@ -158,8 +175,7 @@ def _draw_sections(msp, d: ColumnRebarDetail, x0: float, y0: float) -> None:
             close=True, dxfattribs={"layer": "CONCRETO"},
         )
         if col_layout is not None:
-            bar_d = col_layout.bar_diameter()
-            for bx, by in col_layout._bar_positions:
+            for bx, by, bar_d in col_layout._bar_layout:
                 msp.add_circle(
                     (cx + bx, cy + by),
                     radius=bar_d / 2,
