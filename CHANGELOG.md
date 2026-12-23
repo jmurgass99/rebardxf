@@ -8,6 +8,7 @@ Correcciones de la auditoría. **Cambian los planos generados**: vuelve a genera
 - Diámetros mezclados en pilar y viga: cada barra con el suyo y rótulo «4Ø25+4Ø16» (antes «8Ø25»).
 - Zapatas: `As_x` se dibuja paralela a X y se reparte a lo largo de L (antes, al revés), también en el despiece. Rótulo con dirección.
 - Zapatas: sin armadura mínima el estado es `REQUIERE_REVISION`. Con EC2 hacen falta fck y fyk.
+- Zapatas: nuevas comprobaciones de flexión, cortante, punzonamiento y anclaje recto (ACI 318-19 y EC2) en `footing_check.py`. **`CALCULADO_CUMPLE` las exige**: hay que dar `N_u_kN`, `M_u_kNm`, `col_x_mm`, `col_y_mm`, `fc` y `Fy`; sin ellos el estado pasa a `NO_CALCULADO`, aunque la parrilla se dibuja igual. El plano rotula el resultado y `schedule_table` añade `checks`.
 - Los DXF declaran milímetros en `$INSUNITS` (antes metros). Las cotas verticales miden su longitud (antes 0).
 - API: `label` ya no puede escribir fuera de la carpeta temporal.
 - Alzado de pórtico: las barras de viga entran en los nudos.

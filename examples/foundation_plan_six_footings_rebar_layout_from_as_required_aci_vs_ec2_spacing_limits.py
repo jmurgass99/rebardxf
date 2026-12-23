@@ -4,7 +4,8 @@
 acota entre s_mín (paso libre ≥ máx(Ø, 25 mm, 4/3·d_agg) en ACI; ≥ máx(Ø, 20, d_agg + 5) en EC2) y
 s_máx (3h ≤ 450 en ACI; 3h ≤ 400 en EC2) y devuelve n barras y la separación dibujada, si el acero dispuesto llega al mínimo de la norma, de modo que
 barras, rótulo «Ø16 c/200» y cuadro coincidan por construcción. `FoundationPlan` dibuja las
-zapatas con ejes, pilar y parrilla, y `schedule_table` da el cuadro con el estado de cada una.
+zapatas con ejes, pilar y parrilla, y `schedule_table` da el cuadro con el estado de cada una:
+NO_CALCULADO, porque aquí no se da la carga (ver `foundation_plan_strength_*`).
 
 Ejecutar:  python examples/foundation_plan_six_footings_rebar_layout_from_as_required_aci_vs_ec2_spacing_limits.py
 """

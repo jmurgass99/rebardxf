@@ -56,7 +56,7 @@ def test_footing_without_rebar_is_no_calculado_and_draws_no_rebar(tmp_path: Path
 
 
 def test_footing_with_rebar_retains_calculado_cumple(tmp_path: Path):
-    """Una zapata con As_x y As_y validos se dibuja normalmente."""
+    """Una zapata con armado y carga, y que resiste, se dibuja con CUMPLE."""
     output_dxf = tmp_path / "plan_calc.dxf"
     inp = FootingPlanInput(
         footings=[
@@ -70,6 +70,8 @@ def test_footing_with_rebar_retains_calculado_cumple(tmp_path: Path):
                 "As_x": 800.0,
                 "As_y": 800.0,
                 "db": 16.0,
+                "fc": 28.0, "Fy": 420.0, "N_u_kN": 600.0, "M_u_kNm": 0.0,
+                "col_x_mm": 400.0, "col_y_mm": 400.0,
             }
         ]
     )

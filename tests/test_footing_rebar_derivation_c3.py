@@ -62,7 +62,9 @@ def test_footing_rebar_invariant_coordination(tmp_path: Path, B_m: float, As_mm2
     tabla = plan.schedule_table()
     assert len(tabla) == 1
     fila = tabla[0]
-    assert fila["status"] == CalculationStatus.CALCULADO_CUMPLE.value
+    # Sin carga el despiece se dibuja, pero la resistencia no esta comprobada
+    assert fila["status"] == CalculationStatus.NO_CALCULADO.value
+    assert "N_u_kN" in fila["notes"]
     assert fila["As_x_mm2_m"] == As_mm2_m
     assert fila["db_mm"] == db_mm
 
