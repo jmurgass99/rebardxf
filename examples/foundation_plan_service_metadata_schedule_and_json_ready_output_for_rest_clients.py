@@ -19,7 +19,8 @@ OUT = Path(os.environ.get("JM_EXAMPLES_OUT_DIR", Path(__file__).resolve().parent
 OUT.mkdir(parents=True, exist_ok=True)
 
 FOOTINGS = [
-    {"label": "Z-A1", "x": 0.0, "y": 0.0, "B": 2200.0, "L": 2200.0, "d": 550.0, "As_x": 1000.0, "As_y": 1000.0, "db": 16.0, "fc": 25.0, "Fy": 500.0, "design_code": "EC2", "cover_mm": 50.0, "d_agg_mm": 20.0},
+    {"label": "Z-A1", "x": 0.0, "y": 0.0, "B": 2200.0, "L": 2200.0, "d": 550.0, "As_x": 1000.0, "As_y": 1000.0, "db": 16.0, "fc": 25.0, "Fy": 500.0, "design_code": "EC2", "cover_mm": 50.0, "d_agg_mm": 20.0,
+     "N_u_kN": 1000.0, "M_u_kNm": 0.0, "col_x_mm": 400.0, "col_y_mm": 400.0},
     {"label": "Z-A2", "x": 5500.0, "y": 0.0, "B": 2600.0, "L": 2600.0, "d": 650.0, "As_x": 1300.0, "As_y": 1300.0, "db": 16.0, "fc": 25.0, "Fy": 500.0, "design_code": "EC2", "cover_mm": 50.0, "d_agg_mm": 20.0},
     {"label": "Z-B1", "x": 0.0, "y": 5000.0, "B": 2000.0, "L": 2600.0, "d": 550.0, "As_x": 900.0, "As_y": 1200.0, "db": 12.0, "fc": 28.0, "Fy": 420.0, "design_code": "ACI318-19", "cover_mm": 75.0},
     {"label": "Z-B2", "x": 5500.0, "y": 5000.0, "B": 2600.0, "L": 2600.0, "d": 650.0},
@@ -44,7 +45,7 @@ def main() -> None:
             draw_footing_plan(FootingPlanInput(footings=bad), OUT / "x.dxf")
         except (ConfigurationError, GeometryError) as exc:
             print(f"  Validación ({desc}) → {type(exc).__name__}: {exc}")
-    print("\nEl servicio es la frontera que usa la API REST (`/api/drawings/footing`): los errores tipados se traducen a 422 y el cuadro viaja tal cual. Z-B2 sin A_s sale NO_CALCULADO en el cuadro y «ARMADO NO DEFINIDO» en el plano.")
+    print("\nEl servicio es la frontera que usa la API REST (`/api/drawings/footing`): los errores tipados se traducen a 422 y el cuadro viaja tal cual. Z-B2 sin A_s sale NO_CALCULADO en el cuadro y «ARMADO NO DEFINIDO» en el plano; Z-A2 también, porque no trae la carga, y Z-B1 no llega a la armadura mínima.")
 
 
 if __name__ == "__main__":

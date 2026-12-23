@@ -59,7 +59,8 @@ def test_footing_render_creates_file(tmp_path):
 def test_footing_dxf_has_rebar_circles(tmp_path):
     detail = FootingRebarDetail(
         name="Z-1", Lx_mm=2500, Ly_mm=2500, h_mm=600,
-        bottom_x=ColumnRebarBar("A", 16, 2.4, 10),
+        # el corte es paralelo a X: las que se ven en seccion son las barras Y
+        bottom_y=ColumnRebarBar("A", 16, 2.4, 10),
     )
     out = render_footing_rebar_detail(detail, tmp_path / "f.dxf")
     doc = ezdxf.readfile(str(out))

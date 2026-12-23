@@ -316,8 +316,13 @@ class FrameElevationDetail:
                 # Armadura longitudinal de viga (2 líneas horizontales superior e inferior)
                 y_rebar_t = y_floor - self.cover
                 y_rebar_b = y_beam_bot + self.cover
-                doc.line((x_left_col, y_rebar_t), (x_right_col, y_rebar_t), layer=Layer.REBAR, lineweight=0.35)
-                doc.line((x_left_col, y_rebar_b), (x_right_col, y_rebar_b), layer=Layer.REBAR, lineweight=0.35)
+                # Entran en el nudo: continuas en los interiores y hasta la cara
+                # exterior menos el recubrimiento en los extremos.
+                x_r0 = x_coords[i] if i > 0 else x_coords[i] - hw + self.cover
+                x_r1 = (x_coords[i + 1] if i < len(self.bays) - 1
+                        else x_coords[i + 1] + hw - self.cover)
+                doc.line((x_r0, y_rebar_t), (x_r1, y_rebar_t), layer=Layer.REBAR, lineweight=0.35)
+                doc.line((x_r0, y_rebar_b), (x_r1, y_rebar_b), layer=Layer.REBAR, lineweight=0.35)
 
                 # Estribos de viga en vano libre
                 n_crit_b = int(self.beam_lc_critical // self.beam_s_critical)
@@ -348,7 +353,7 @@ class FrameElevationDetail:
         # ------------------------------------------------------------------
         # 5. Título general del alzado
         # ------------------------------------------------------------------
-        doc.text((x0, y0 - 1000.0), f"ALZADO ESTRUCTURAL — {self.axis_name.upper()} ({self.label})", height=150.0, layer=Layer.TEXT)
+        doc.text((x0, y0 - 1000.0), f"ALZADO ESTRUCTURAL — {self.axis_name.upper()} ({self.label}) — GANCHOS EN NUDOS EXTREMOS SIN DEFINIR", height=150.0, layer=Layer.TEXT)
 
         doc.save()
         return doc

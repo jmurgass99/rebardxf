@@ -10,6 +10,7 @@ Planos de hormigón armado y despiece de armaduras a DXF, con `ezdxf`.
 ## Qué hace
 
 - Secciones de viga, pilar y muro con su armado, y planos de despiece de pilares y zapatas con planilla y cajetín.
+- Comprobación de zapatas con carga centrada: flexión, cortante, punzonamiento y anclaje, según ACI 318-19 o EC2.
 - Planta de cimentación que reparte las barras a partir de A_s y declara el estado de cálculo.
 - Formas de barra con los diámetros de doblado de ACI 318-19 §25.3, longitudes de corte (BS 8666), planillas y cuantías.
 - Cajetines A1/A3 en espacio papel, capas en castellano o AIA/ISO 13567, y exportación a varias versiones de DXF (R2000 a R2018).
@@ -40,7 +41,7 @@ Más casos en [`examples/`](examples).
 
 - Dimensionar: no calcula A_s, anclajes ni solapes; dibuja y reparte lo que recibe y comprueba separaciones y cuantías mínimas.
 - Planos de ejecución completos con detalles constructivos (nudos, esperas, juntas): genera piezas y cuadros, no un BIM.
-- Secciones con diámetros mezclados en una capa, ni pilares circulares.
+- Pilares circulares, horquillas ni cercos interiores.
 - Sustituir la revisión del plano: el estado `REQUIERE_REVISION` existe para que alguien lo mire.
 
 El detalle está en [docs/LIMITACIONES.md](docs/LIMITACIONES.md).

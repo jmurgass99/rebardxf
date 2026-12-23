@@ -33,6 +33,10 @@ def bend_deduction(angle_deg: float, inside_diameter_mm: float, db_mm: float) ->
     deduccion = 2·(r + db)·tan(theta/2) − arco_fibra_neutra.  (>= 0)
     Para un doblez de 90deg da el clasico descuento de la planilla.
     """
+    if not 0.0 <= angle_deg < 180.0:
+        raise ValueError(
+            f"doblez de {angle_deg:g} grados: las cotas exteriores no se cortan a 180 o mas; "
+            "use cut_length_centerline")
     r = inside_diameter_mm / 2.0
     tangent = 2.0 * (r + db_mm) * math.tan(math.radians(angle_deg) / 2.0)
     ded = tangent - bend_arc_length(angle_deg, inside_diameter_mm, db_mm)

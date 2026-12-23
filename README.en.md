@@ -10,6 +10,7 @@ Reinforced concrete drawings and rebar detailing to DXF, using `ezdxf`.
 ## What it does
 
 - Beam, column and wall sections with their reinforcement, and detailing drawings of columns and footings with schedule and title block.
+- Checks for concentrically loaded footings: flexure, shear, punching and anchorage, to ACI 318-19 or EC2.
 - Foundation plan that distributes the bars from A_s and states the calculation status.
 - Bar shapes with the ACI 318-19 §25.3 bend diameters, cut lengths (BS 8666), schedules and reinforcement ratios.
 - A1/A3 title blocks in paper space, layers in Spanish or AIA/ISO 13567, and export to several DXF versions (R2000 to R2018).
@@ -40,7 +41,7 @@ More cases in [`examples/`](examples).
 
 - Design: it does not calculate A_s, anchorage or laps; it draws and distributes what it receives and checks spacing and minimum ratios.
 - Full construction drawings with details (joints, starter bars, construction joints): it generates parts and schedules, not a BIM.
-- Sections with mixed diameters in one layer, or circular columns.
+- Circular columns, crossties or inner ties.
 - Replace review of the drawing: the `REQUIERE_REVISION` status exists so someone looks at it.
 
 Details are in [docs/LIMITACIONES.md](docs/LIMITACIONES.md) (in Spanish).

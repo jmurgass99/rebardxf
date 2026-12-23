@@ -1,6 +1,6 @@
 """Planta de cimentación con datos incompletos o imposibles: NO_CALCULADO, REQUIERE_REVISION y la regla de no fabricar armadura en el plano.
 
-Cinco zapatas: completa (CALCULADO_CUMPLE), sin A_s (NO_CALCULADO: el plano estampa «ARMADO NO
+Cinco zapatas: completa, con carga y pilar (CALCULADO_CUMPLE), sin A_s (NO_CALCULADO: el plano estampa «ARMADO NO
 DEFINIDO» y no dibuja barras), con A_s pero sin Ø (REQUIERE_REVISION), con A_s enorme para Ø12
 (s_req < s_mín: congestión) y con A_s pequeño para Ø25 (s_req > s_máx). `FootingData` nace en
 NO_CALCULADO (sin default favorable) y `FoundationPlan` decide mirando los datos. Se cuentan las
@@ -23,7 +23,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def main() -> None:
-    zapatas = [FootingData("Z-OK", 0.0, 0.0, 2400.0, 2400.0, 600.0, As_x=1150.0, As_y=1150.0, db=16.0),
+    zapatas = [FootingData("Z-OK", 0.0, 0.0, 2400.0, 2400.0, 600.0, As_x=1150.0, As_y=1150.0, db=16.0,
+                           fc=28.0, Fy=420.0, N_u_kN=1300.0, M_u_kNm=0.0, col_x_mm=400.0, col_y_mm=400.0),
                FootingData("Z-SIN-AS", 6000.0, 0.0, 2400.0, 2400.0, 600.0),
                FootingData("Z-SIN-DB", 12000.0, 0.0, 2400.0, 2400.0, 600.0, As_x=1150.0, As_y=1150.0),
                FootingData("Z-CONGEST", 0.0, 6000.0, 2400.0, 2400.0, 600.0, As_x=4500.0, As_y=4500.0, db=12.0),

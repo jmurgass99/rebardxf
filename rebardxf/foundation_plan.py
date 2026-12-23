@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import math
 from .core import DXFDocument, Layer
 from rebardxf._common.audit_status import CalculationStatus
+from .footing_check import FootingCheck, check_footing, summarize
 
 
 @dataclass
@@ -21,9 +22,9 @@ class FootingData:
     B, L, d : float
         Footing width (X), length (Y), and total depth [mm].
     As_x : float | None
-        Required flexural steel per unit width in x-dir [mm²/m]. None -> NO_CALCULADO.
+        Required steel per unit width of the bars parallel to X, spread along L [mm²/m]. None -> NO_CALCULADO.
     As_y : float | None
-        Required flexural steel per unit width in y-dir [mm²/m]. None -> NO_CALCULADO.
+        Required steel per unit width of the bars parallel to Y, spread along B [mm²/m]. None -> NO_CALCULADO.
     db : float | None
         Bar diameter [mm]. None -> As reported but diameter undefined.
     fc : float | None
@@ -48,6 +49,14 @@ class FootingData:
         Commercial spacing rounding step [mm]. Default 25.0 mm.
     notes : str
         Diagnostic notes or reasons for revision.
+    N_u_kN : float | None
+        Factored column axial load, without footing self-weight [kN]. None -> NO_CALCULADO.
+    M_u_kNm : float | None
+        Largest factored column moment [kN·m]. It must be declared: 0 for a centred load;
+        any other value -> REQUIERE_REVISION, since eccentricity is not implemented.
+    col_x_mm, col_y_mm : float | None
+        Column size along X and Y [mm]. None -> NO_CALCULADO (the plan's drawing
+        default is not used for the checks).
     """
     label: str
     x: float
@@ -76,6 +85,10 @@ class FootingData:
     s_commercial_step_mm: float = 25.0
     snap_to_commercial_step: bool = False
     notes: str = ""
+    N_u_kN: float | None = None
+    M_u_kNm: float | None = None
+    col_x_mm: float | None = None
+    col_y_mm: float | None = None
 
     def __post_init__(self) -> None:
         if self.As_x is None or self.As_y is None:
@@ -84,6 +97,25 @@ class FootingData:
         elif self.db is None:
             self.status = CalculationStatus.REQUIERE_REVISION
             self.notes = f"As={self.As_x:.0f}/{self.As_y:.0f} mm2/m — Ø NO DEFINIDO"
+
+
+def minimum_steel_mm2_m(depth_mm: float, db_mm: float, cover_mm: float,
+                        design_code: str = "ACI318-19",
+                        fc_MPa: float | None = None,
+                        Fy_MPa: float | None = None) -> float | None:
+    """Armadura minima de flexion [mm²/m], o None si faltan materiales.
+
+    ACI 318-19 §8.6.1.1: 0,0018·Ag, sea cual sea fy (sin el caso de punzonamiento
+    de §8.6.1.2). EN 1992-1-1 §9.2.1.1(1): max(0,26·fctm/fyk; 0,0013)·b·d, con
+    fctm = 0,30·fck^(2/3), valido hasta C50.
+    """
+    if design_code != "EC2":
+        return 0.0018 * depth_mm * 1000.0
+    if not fc_MPa or not Fy_MPa or fc_MPa > 50.0:
+        return None
+    fctm = 0.30 * fc_MPa ** (2.0 / 3.0)
+    d = depth_mm - cover_mm - db_mm / 2.0
+    return max(0.26 * fctm / Fy_MPa, 0.0013) * d * 1000.0
 
 
 def layout_rebar_direction(
@@ -98,8 +130,14 @@ def layout_rebar_direction(
     s_min_override_mm: float | None = None,
     s_commercial_step_mm: float = 25.0,
     snap_to_commercial_step: bool = False,
+    fc_MPa: float | None = None,
+    Fy_MPa: float | None = None,
 ) -> tuple[CalculationStatus, int, float, float, str]:
     """Calcula el despiece coordinado para una dirección de zapata.
+
+    `dim_mm` es el ancho en que se reparten las barras, no su longitud.
+    CALCULADO_CUMPLE cubre aqui separaciones y armadura minima; la resistencia la
+    comprueba `evaluate_footing`.
 
     Retorna: (status, n_bars, s_dibujada_mm, s_rotulo_mm, reason)
     """
@@ -189,7 +227,74 @@ def layout_rebar_direction(
             f"s_dibujada ({s_dib:.0f}mm) < s_min ({s_min:.0f}mm)",
         )
 
+    # 3. Armadura minima, con el acero realmente dispuesto en el ancho total
+    As_min = minimum_steel_mm2_m(depth_mm, db_mm, cover_mm, design_code, fc_MPa, Fy_MPa)
+    if As_min is None:
+        return (CalculationStatus.REQUIERE_REVISION, 0, s_dib, 0.0,
+                "As,min EC2 sin comprobar: hace falta fck (<= 50 MPa) y fyk")
+    As_disp = n_bars * Ab / dim_mm * 1000.0
+    if As_disp < As_min:
+        return (CalculationStatus.REQUIERE_REVISION, 0, s_dib, 0.0,
+                f"As dispuesta ({As_disp:.0f}mm2/m) < As,min ({As_min:.0f}mm2/m)")
+
     return CalculationStatus.CALCULADO_CUMPLE, n_bars, s_dib, float(s_rot), ""
+
+
+@dataclass
+class FootingEvaluation:
+    """Resultado de una zapata: despiece (si cabe) y comprobaciones resistentes."""
+    status: CalculationStatus
+    notes: str
+    #: (n_barras, separacion_dibujada, separacion_rotulo) por direccion, o None
+    layout_x: tuple[int, float, float] | None = None
+    layout_y: tuple[int, float, float] | None = None
+    checks: list[FootingCheck] = field(default_factory=list)
+
+
+def evaluate_footing(f: FootingData) -> FootingEvaluation:
+    """Despiece y comprobacion resistente. CUMPLE exige ambos; sin carga no hay CUMPLE."""
+    CS = CalculationStatus
+    # Decide el dato, no f.status: el estado nace siempre en NO_CALCULADO.
+    if f.As_x is None or f.As_y is None:
+        return FootingEvaluation(CS.NO_CALCULADO, "NO CALCULADO — ARMADO NO DEFINIDO")
+    if f.db is None:
+        return FootingEvaluation(
+            CS.REQUIERE_REVISION, f"As={f.As_x:.0f}/{f.As_y:.0f} mm2/m — Ø NO DEFINIDO")
+
+    res = [layout_rebar_direction(
+        dim, f.d, As, f.db, f.cover_mm, f.design_code,
+        f.d_agg_mm, f.s_max_override_mm, f.s_min_override_mm,
+        f.s_commercial_step_mm, f.snap_to_commercial_step, f.fc, f.Fy,
+    ) for dim, As in ((f.L, f.As_x), (f.B, f.As_y))]
+    bad = [r for r in res if r[0] != CS.CALCULADO_CUMPLE]
+    if bad:
+        st = (CS.REQUIERE_REVISION if any(r[0] == CS.REQUIERE_REVISION for r in bad)
+              else CS.NO_CALCULADO)
+        return FootingEvaluation(st, "; ".join(r[4] for r in bad))
+
+    ev = FootingEvaluation(CS.NO_CALCULADO, "", res[0][1:4], res[1][1:4])
+    missing = [name for name, v in (
+        ("N_u_kN", f.N_u_kN), ("M_u_kNm", f.M_u_kNm), ("col_x_mm", f.col_x_mm),
+        ("col_y_mm", f.col_y_mm), ("fc", f.fc), ("Fy", f.Fy)) if v is None]
+    if missing:
+        ev.notes = "Resistencia sin comprobar: falta " + ", ".join(missing)
+        return ev
+    if f.M_u_kNm != 0:
+        ev.status = CS.REQUIERE_REVISION
+        ev.notes = "Resistencia sin comprobar: carga con momento, no implementada"
+        return ev
+    Ab = math.pi * f.db ** 2 / 4.0
+    try:
+        ev.checks = check_footing(
+            B=f.B, L=f.L, h=f.d, cx=f.col_x_mm, cy=f.col_y_mm, N_u_kN=f.N_u_kN,
+            As_x_mm2=ev.layout_x[0] * Ab, As_y_mm2=ev.layout_y[0] * Ab,
+            s_x=ev.layout_x[1], s_y=ev.layout_y[1], db=f.db, cover=f.cover_mm,
+            fc=f.fc, fy=f.Fy, design_code=f.design_code)
+    except ValueError as exc:
+        ev.status, ev.notes = CS.REQUIERE_REVISION, f"Resistencia sin comprobar: {exc}"
+        return ev
+    ev.status, ev.notes = summarize(ev.checks)
+    return ev
 
 
 @dataclass
@@ -222,9 +327,9 @@ class FoundationPlan:
             ])
 
             # Column stub (at centroid)
-            cs2 = self.column_size / 2
-            doc.rectangle(f.x - cs2, f.y - cs2,
-                          self.column_size, self.column_size,
+            col_x = f.col_x_mm or self.column_size
+            col_y = f.col_y_mm or self.column_size
+            doc.rectangle(f.x - col_x / 2, f.y - col_y / 2, col_x, col_y,
                           layer=Layer.CONCRETE, lineweight=0.70)
 
             # Axis lines (cross at centroid)
@@ -241,60 +346,31 @@ class FoundationPlan:
                      height=30)
 
             # Rebar evaluation and drawing
-            # La condición mira los DATOS, no el estado. Antes decía
-            # `f.status == NO_CALCULADO or f.As_x is None or f.As_y is None`, y las
-            # dos mitades eran equivalentes: con el default del dataclass en
-            # `CALCULADO_CUMPLE`, la única forma de llegar aquí en `NO_CALCULADO`
-            # era que `__post_init__` lo hubiera puesto por ese mismo motivo --que
-            # faltara As_x o As_y. Al quitar ese default favorable el estado nace
-            # SIEMPRE en `NO_CALCULADO`, y esa mitad cortocircuitaba todos los
-            # armados, incluidos los completos. Lo que decide si hay armado que
-            # dibujar es si hay armado, y eso lo dice el dato.
-            if f.As_x is None or f.As_y is None:
-                doc.text((x0, y0 + f.L + 90),
-                         "NO CALCULADO — ARMADO NO DEFINIDO",
-                         height=25)
-            elif f.db is None:
-                f.status = CalculationStatus.REQUIERE_REVISION
-                f.notes = f"As={f.As_x:.0f}/{f.As_y:.0f} mm2/m — Ø NO DEFINIDO"
-                doc.text((x0, y0 + f.L + 90),
-                         f"REQUIERE REVISION — {f.notes}",
-                         height=25)
+            ev = evaluate_footing(f)
+            f.status, f.notes = ev.status, ev.notes
+            prefix = {CalculationStatus.REQUIERE_REVISION: "REQUIERE REVISION — ",
+                      CalculationStatus.CALCULADO_FALLA: "NO CUMPLE — ",
+                      CalculationStatus.CALCULADO_CUMPLE: "CUMPLE — "}.get(ev.status, "")
+            if ev.layout_x is None or ev.layout_y is None:
+                doc.text((x0, y0 + f.L + 90), f"{prefix}{ev.notes}", height=25)
             else:
-                st_x, nx, sx_dib, sx_rot, rx = layout_rebar_direction(
-                    f.B, f.d, f.As_x, f.db, f.cover_mm, f.design_code,
-                    f.d_agg_mm, f.s_max_override_mm, f.s_min_override_mm,
-                    f.s_commercial_step_mm, f.snap_to_commercial_step,
-                )
-                st_y, ny, sy_dib, sy_rot, ry = layout_rebar_direction(
-                    f.L, f.d, f.As_y, f.db, f.cover_mm, f.design_code,
-                    f.d_agg_mm, f.s_max_override_mm, f.s_min_override_mm,
-                    f.s_commercial_step_mm, f.snap_to_commercial_step,
-                )
-
-                if st_x == CalculationStatus.REQUIERE_REVISION or st_y == CalculationStatus.REQUIERE_REVISION:
-                    f.status = CalculationStatus.REQUIERE_REVISION
-                    reasons = [r for r in (rx, ry) if r]
-                    f.notes = "; ".join(reasons)
-                    doc.text((x0, y0 + f.L + 90),
-                             f"REQUIERE REVISION — {f.notes}",
-                             height=25)
-                else:
-                    f.status = CalculationStatus.CALCULADO_CUMPLE
-                    if self.draw_rebar:
-                        # X-direction bars (vertical lines distributed along B)
-                        for i in range(nx):
-                            xt = x0 + f.cover_mm + i * sx_dib
-                            doc.line((xt, y0 + f.cover_mm), (xt, y0 + f.L - f.cover_mm),
-                                     layer=Layer.REBAR, lineweight=0.15)
-                        # Y-direction bars (horizontal lines distributed along L)
-                        for j in range(ny):
-                            yt = y0 + f.cover_mm + j * sy_dib
-                            doc.line((x0 + f.cover_mm, yt), (x0 + f.B - f.cover_mm, yt),
-                                     layer=Layer.REBAR, lineweight=0.15)
-                    doc.text((x0, y0 + f.L + 90),
-                             f"Ø{int(f.db)} c/{int(sx_rot)}+Ø{int(f.db)} c/{int(sy_rot)}",
-                             height=25)
+                nx, sx_dib, sx_rot = ev.layout_x
+                ny, sy_dib, sy_rot = ev.layout_y
+                if self.draw_rebar:
+                    # Barras paralelas a X, repartidas a lo largo de L
+                    for i in range(nx):
+                        yt = y0 + f.cover_mm + i * sx_dib
+                        doc.line((x0 + f.cover_mm, yt), (x0 + f.B - f.cover_mm, yt),
+                                 layer=Layer.REBAR, lineweight=0.15)
+                    # Barras paralelas a Y, repartidas a lo largo de B
+                    for j in range(ny):
+                        xt = x0 + f.cover_mm + j * sy_dib
+                        doc.line((xt, y0 + f.cover_mm), (xt, y0 + f.L - f.cover_mm),
+                                 layer=Layer.REBAR, lineweight=0.15)
+                doc.text((x0, y0 + f.L + 90),
+                         f"Ø{f.db:g} c/{int(sx_rot)} (X) + Ø{f.db:g} c/{int(sy_rot)} (Y)",
+                         height=25)
+                doc.text((x0, y0 + f.L + 125), f"{prefix}{ev.notes}", height=25)
 
             # Dimension lines
             doc.dimension_linear((x0, y0 - 80), (x0 + f.B, y0 - 80),
@@ -307,39 +383,7 @@ class FoundationPlan:
         """Return footing schedule table data."""
         rows = []
         for f in self.footings:
-            # La condición mira los DATOS, no el estado. Antes decía
-            # `f.status == NO_CALCULADO or f.As_x is None or f.As_y is None`, y las
-            # dos mitades eran equivalentes: con el default del dataclass en
-            # `CALCULADO_CUMPLE`, la única forma de llegar aquí en `NO_CALCULADO`
-            # era que `__post_init__` lo hubiera puesto por ese mismo motivo --que
-            # faltara As_x o As_y. Al quitar ese default favorable el estado nace
-            # SIEMPRE en `NO_CALCULADO`, y esa mitad cortocircuitaba todos los
-            # armados, incluidos los completos. Lo que decide si hay armado que
-            # dibujar es si hay armado, y eso lo dice el dato.
-            if f.As_x is None or f.As_y is None:
-                st = CalculationStatus.NO_CALCULADO
-                notes = f.notes or "NO CALCULADO — ARMADO NO DEFINIDO"
-            elif f.db is None:
-                st = CalculationStatus.REQUIERE_REVISION
-                notes = f"As={f.As_x:.0f}/{f.As_y:.0f} mm2/m — Ø NO DEFINIDO"
-            else:
-                st_x, nx, sx_dib, sx_rot, rx = layout_rebar_direction(
-                    f.B, f.d, f.As_x, f.db, f.cover_mm, f.design_code,
-                    f.d_agg_mm, f.s_max_override_mm, f.s_min_override_mm,
-                    f.s_commercial_step_mm, f.snap_to_commercial_step,
-                )
-                st_y, ny, sy_dib, sy_rot, ry = layout_rebar_direction(
-                    f.L, f.d, f.As_y, f.db, f.cover_mm, f.design_code,
-                    f.d_agg_mm, f.s_max_override_mm, f.s_min_override_mm,
-                    f.s_commercial_step_mm, f.snap_to_commercial_step,
-                )
-                if st_x == CalculationStatus.REQUIERE_REVISION or st_y == CalculationStatus.REQUIERE_REVISION:
-                    st = CalculationStatus.REQUIERE_REVISION
-                    notes = "; ".join([r for r in (rx, ry) if r])
-                else:
-                    st = CalculationStatus.CALCULADO_CUMPLE
-                    notes = f.notes
-
+            ev = evaluate_footing(f)
             rows.append({
                 "label": f.label,
                 "B_m": round(f.B / 1000, 2),
@@ -348,7 +392,8 @@ class FoundationPlan:
                 "As_x_mm2_m": round(f.As_x, 1) if f.As_x is not None else None,
                 "As_y_mm2_m": round(f.As_y, 1) if f.As_y is not None else None,
                 "db_mm": f.db if f.db is not None else None,
-                "status": st.value if hasattr(st, "value") else str(st),
-                "notes": notes,
+                "status": ev.status.value,
+                "notes": ev.notes,
+                "checks": [c.as_dict() for c in ev.checks],
             })
         return rows

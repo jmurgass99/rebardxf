@@ -381,6 +381,7 @@ def render_a1_sheet_to_dxf(sheet_geom: TemplateGeometry, out_path: str) -> None:
     """Renderiza la geometría de lámina A1 a un archivo DXF AutoCAD R2010 con capas temáticas BORDER, GEOMETRY, REBAR y TEXT."""
     import ezdxf
     doc = ezdxf.new("R2010")
+    doc.units = ezdxf.units.MM
     msp = doc.modelspace()
 
     # Capas

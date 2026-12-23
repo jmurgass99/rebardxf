@@ -18,11 +18,12 @@ except ImportError as exc:  # pragma: no cover
     raise DependencyError("ezdxf requerido: pip install ezdxf") from exc
 
 from .core import DXFDocument
-from .column_rebar_detail import ColumnRebarBar, _place_text
+from .column_rebar_detail import ColumnRebarBar, _place_text, short_bars_warning
 
 
 @dataclass
 class FootingRebarDetail:
+    """Las barras `*_x` son paralelas a X (Lx) y se reparten a lo largo de Ly; las `*_y`, al reves."""
     name: str
     Lx_mm: float
     Ly_mm: float
@@ -53,7 +54,7 @@ def render_footing_rebar_detail(detail: FootingRebarDetail,
     return path
 
 
-def _bar_x_positions(L: float, cover: float, n: int) -> list[float]:
+def _bar_offsets(L: float, cover: float, n: int) -> list[float]:
     if n <= 0:
         return []
     if n == 1:
@@ -78,19 +79,23 @@ def _draw_plan(msp, d: FootingRebarDetail, x0: float, y0: float) -> None:
         close=True, dxfattribs={"layer": "CONCRETO", "color": 5},
     )
     if d.bottom_x:
-        for xp in _bar_x_positions(d.Lx_mm, d.cover_mm, d.bottom_x.quantity):
-            msp.add_line(
-                (x0 + xp, y0 + d.cover_mm),
-                (x0 + xp, y0 + d.Ly_mm - d.cover_mm),
-                dxfattribs={"layer": "ARMADURA", "color": 1},
-            )
-    if d.bottom_y:
-        for yp in _bar_x_positions(d.Ly_mm, d.cover_mm, d.bottom_y.quantity):
+        for yp in _bar_offsets(d.Ly_mm, d.cover_mm, d.bottom_x.quantity):
             msp.add_line(
                 (x0 + d.cover_mm, y0 + yp),
                 (x0 + d.Lx_mm - d.cover_mm, y0 + yp),
+                dxfattribs={"layer": "ARMADURA", "color": 1},
+            )
+    if d.bottom_y:
+        for xp in _bar_offsets(d.Lx_mm, d.cover_mm, d.bottom_y.quantity):
+            msp.add_line(
+                (x0 + xp, y0 + d.cover_mm),
+                (x0 + xp, y0 + d.Ly_mm - d.cover_mm),
                 dxfattribs={"layer": "ARMADURA", "color": 2},
             )
+    avisos = [short_bars_warning([d.bottom_x, d.top_x], d.Lx_mm - 2 * d.cover_mm),
+              short_bars_warning([d.bottom_y, d.top_y], d.Ly_mm - 2 * d.cover_mm)]
+    for i, aviso in enumerate(a for a in avisos if a):
+        _place_text(msp, aviso, x0, y0 - 200 - 150 * i, height=80, layer="TEXTO")
     _place_text(msp, "VISTA EN PLANTA",
                 x0, y0 + d.Ly_mm + 200, height=200, layer="TEXTO")
 
@@ -102,22 +107,23 @@ def _draw_section(msp, d: FootingRebarDetail, x0: float, y0: float) -> None:
          (x0, y0 + d.h_mm), (x0, y0)],
         close=True, dxfattribs={"layer": "CONCRETO"},
     )
-    if d.bottom_x:
-        bd = d.bottom_x.diameter_mm
-        for xp in _bar_x_positions(d.Lx_mm, d.cover_mm, d.bottom_x.quantity):
-            msp.add_circle(
-                (x0 + xp, y0 + d.cover_mm + bd / 2),
-                radius=bd / 2,
-                dxfattribs={"layer": "ARMADURA", "color": 1},
-            )
-    if d.top_x:
-        bd = d.top_x.diameter_mm
-        for xp in _bar_x_positions(d.Lx_mm, d.cover_mm, d.top_x.quantity):
-            msp.add_circle(
-                (x0 + xp, y0 + d.h_mm - d.cover_mm - bd / 2),
-                radius=bd / 2,
-                dxfattribs={"layer": "ARMADURA", "color": 3},
-            )
+    # Corte paralelo a X: las barras X se ven de lado (capa exterior) y las Y,
+    # apoyadas sobre ellas, en seccion.
+    for bar_x, bar_y, signo, y_cara, color in (
+        (d.bottom_x, d.bottom_y, 1, y0 + d.cover_mm, 1),
+        (d.top_x, d.top_y, -1, y0 + d.h_mm - d.cover_mm, 3),
+    ):
+        y_y = y_cara
+        if bar_x:
+            y_x = y_cara + signo * bar_x.diameter_mm / 2
+            msp.add_line((x0 + d.cover_mm, y_x), (x0 + d.Lx_mm - d.cover_mm, y_x),
+                         dxfattribs={"layer": "ARMADURA", "color": color})
+            y_y += signo * bar_x.diameter_mm
+        if bar_y:
+            for xp in _bar_offsets(d.Lx_mm, d.cover_mm, bar_y.quantity):
+                msp.add_circle((x0 + xp, y_y + signo * bar_y.diameter_mm / 2),
+                               radius=bar_y.diameter_mm / 2,
+                               dxfattribs={"layer": "ARMADURA", "color": color})
     _place_text(msp, "SECCION A-A",
                 x0, y0 + d.h_mm + 200, height=200, layer="TEXTO")
 

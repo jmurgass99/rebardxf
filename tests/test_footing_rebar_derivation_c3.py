@@ -28,7 +28,7 @@ from rebardxf.services.footing_drawings import FootingPlanInput, draw_footing_pl
     "B_m,As_mm2_m,db_mm",
     [
         (1.0, 1200.0, 16.0),
-        (2.0, 600.0, 12.0),
+        (2.0, 950.0, 12.0),  # antes 600: menos que 0,0018·h = 900 mm2/m, no puede dar CUMPLE
         (2.0, 1200.0, 16.0),
         (2.0, 1200.0, 20.0),
         (3.5, 1200.0, 16.0),
@@ -62,7 +62,9 @@ def test_footing_rebar_invariant_coordination(tmp_path: Path, B_m: float, As_mm2
     tabla = plan.schedule_table()
     assert len(tabla) == 1
     fila = tabla[0]
-    assert fila["status"] == CalculationStatus.CALCULADO_CUMPLE.value
+    # Sin carga el despiece se dibuja, pero la resistencia no esta comprobada
+    assert fila["status"] == CalculationStatus.NO_CALCULADO.value
+    assert "N_u_kN" in fila["notes"]
     assert fila["As_x_mm2_m"] == As_mm2_m
     assert fila["db_mm"] == db_mm
 

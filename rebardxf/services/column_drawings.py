@@ -32,6 +32,7 @@ class ColumnSectionInput:
     db_stirrup_mm: float = 10.0
     fc_MPa: float = 28.0
     Fy_MPa: float = 420.0
+    s_stirrup_mm: float | None = None
 
     def validate(self) -> None:
         """Valida la consistencia geometrica/material."""
@@ -46,6 +47,8 @@ class ColumnSectionInput:
                 raise ConfigurationError(f"Barra invalida: db={db}, n={n}")
         if self.fc_MPa <= 0 or self.Fy_MPa <= 0:
             raise ConfigurationError("fc_MPa y Fy_MPa deben ser positivos")
+        if self.s_stirrup_mm is not None and self.s_stirrup_mm <= 0:
+            raise ConfigurationError("s_stirrup_mm debe ser positivo")
 
 
 def draw_column_section(inp: ColumnSectionInput, output_path: str | Path) -> dict[str, Any]:
@@ -59,6 +62,7 @@ def draw_column_section(inp: ColumnSectionInput, output_path: str | Path) -> dic
         b=inp.b_mm, h=inp.h_mm, cover=inp.cover_mm,
         bars=inp.bars, db_stirrup=inp.db_stirrup_mm,
         fc=inp.fc_MPa, Fy=inp.Fy_MPa, label=inp.label,
+        s_stirrup=inp.s_stirrup_mm,
     )
     doc = col.draw(str(output_path))
     ent = doc.n_entities()

@@ -298,8 +298,8 @@ def hook_135(leg: float, db: float = 12.0,
     r = _bend_radius_for(bar, db, "stirrup_135")
     pts = [(x, y), (x + leg - r, y)]
     pts += _arc_points(x + leg - r, y + r, r, -90, 45)
-    # tail at 45 deg upwards
-    tx = x + leg - r + r * math.cos(math.radians(45)) + ext * math.cos(math.radians(45))
+    # tras girar 135 deg la barra vuelve hacia atras: rumbo 135, tangente al arco
+    tx = x + leg - r + r * math.cos(math.radians(45)) - ext * math.cos(math.radians(45))
     ty = y + r + r * math.sin(math.radians(45)) + ext * math.sin(math.radians(45))
     pts.append((tx, ty))
     return pts

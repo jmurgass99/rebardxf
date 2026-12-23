@@ -65,7 +65,11 @@ class DXFDocument:
         self._rects: list[dict] = []
 
         if HAS_EZDXF:
+            if units not in ("mm", "m"):
+                raise ValueError(f"units debe ser 'mm' o 'm', no {units!r}")
             self._doc = ezdxf.new(dxfversion="R2018")
+            # Sin esto ezdxf declara metros y el dibujo se inserta 1000 veces mayor
+            self._doc.units = ezdxf.units.MM if units == "mm" else ezdxf.units.M
             self._msp = self._doc.modelspace()
             self._setup_layers()
         else:
@@ -137,9 +141,12 @@ class DXFDocument:
         """Add a linear dimension between two points."""
         if HAS_EZDXF:
             try:
+                vertical = p1[0] == p2[0] and p1[1] != p2[1]
+                base = ((p1[0] + dim_line_offset, p1[1]) if vertical
+                        else (p1[0], p2[1] + dim_line_offset))
                 dim = self._msp.add_linear_dim(
-                    base=(p1[0], p2[1] + dim_line_offset),
-                    p1=p1, p2=p2,
+                    base=base, p1=p1, p2=p2,
+                    angle=90 if vertical else 0,
                     dimstyle="EZDXF",
                     dxfattribs={"layer": layer.value}
                 )

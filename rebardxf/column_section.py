@@ -6,6 +6,7 @@ Generates: section outline + stirrup + longitudinal bars + cover dimensions.
 from __future__ import annotations
 import math
 from dataclasses import dataclass, field
+from .bar_layout import bars_label, perimeter_bars
 from .core import DXFDocument, Layer
 
 
@@ -22,13 +23,14 @@ class ColumnDetail:
     bars : list[tuple[float, int]]
         List of (diameter [mm], count) tuples.
         e.g. [(25, 8)] = 8Ø25 bars. The bars are spread around the perimeter
-        with corners always occupied; an odd total repeats the last position
+        with corners always occupied by the largest; an odd total repeats the last position
         (there is no symmetric perimeter layout for an odd count).
     db_stirrup : float  stirrup diameter [mm]
     Fy : float  steel yield strength [MPa]
     fc : float  concrete compressive strength [MPa]
     label : str  element label (e.g. "C-1")
     scale : float  drawing scale (default 1:20 → scale=20)
+    s_stirrup : float | None  tie spacing [mm]; None is stated on the drawing
 
     Examples
     --------
@@ -46,61 +48,13 @@ class ColumnDetail:
     fc: float = 28.0
     label: str = "COL-1"
     scale: float = 20.0
+    s_stirrup: float | None = None
 
     def __post_init__(self) -> None:
         self._total_bars = sum(count for _, count in self.bars)
-        self._bar_positions = self._compute_bar_positions()
-
-    def _compute_bar_positions(self) -> list[tuple[float, float]]:
-        """
-        Compute (x, y) positions of longitudinal bars relative to section origin.
-        Distributes bars evenly around the perimeter.
-        """
-        positions = []
-        # Inner rectangle of bar centroids
-        d_cover = self.cover + self.db_stirrup + max(db for db, _ in self.bars) / 2
-        xi = d_cover
-        yi = d_cover
-        wi = self.b - 2 * d_cover
-        hi = self.h - 2 * d_cover
-
-        total = self._total_bars
-        if total == 0:
-            return []
-        if total == 4:
-            # Corners only
-            return [(xi, yi), (xi + wi, yi), (xi + wi, yi + hi), (xi, yi + hi)]
-
-        # Distribute around perimeter: n_b bars on each horizontal face (corners
-        # included) and n_h on each vertical face (corners included), so that
-        #     2·n_b + 2·(n_h − 2) = total   ⇒   n_h = total/2 − n_b + 2.
-        # Hasta la 1.2.0 se usaba n_h = (total − 4·(n_b − 2))//2, que solo coincide
-        # con la identidad cuando n_b = 2: con 12, 14 o 16 barras faltaban 2–4
-        # posiciones y se rellenaban repitiendo la última, de modo que el DXF
-        # dibujaba varias barras superpuestas en una esquina (12Ø20 se veía como
-        # 10 círculos) mientras el rótulo y As decían 12. Con total impar la
-        # última barra se repite, no hay reparto simétrico posible: ver docstring.
-        n_per_side_b = max(2, round(self.b / (self.h + self.b) * total / 2))
-        n_per_side_h = max(2, total // 2 - n_per_side_b + 2)
-
-        pts = []
-        # Bottom
-        for i in range(n_per_side_b):
-            pts.append((xi + i * wi / (n_per_side_b - 1), yi))
-        # Right
-        for i in range(1, n_per_side_h - 1):
-            pts.append((xi + wi, yi + i * hi / (n_per_side_h - 1)))
-        # Top (reverse)
-        for i in range(n_per_side_b - 1, -1, -1):
-            pts.append((xi + i * wi / (n_per_side_b - 1), yi + hi))
-        # Left (reverse)
-        for i in range(n_per_side_h - 2, 0, -1):
-            pts.append((xi, yi + i * hi / (n_per_side_h - 1)))
-
-        # Trim or pad to total
-        while len(pts) < total:
-            pts.append(pts[-1])
-        return pts[:total]
+        self._bar_layout = perimeter_bars(
+            self.b, self.h, self.cover + self.db_stirrup, self.bars)
+        self._bar_positions = [(x, y) for x, y, _ in self._bar_layout]
 
     def bar_diameter(self) -> float:
         """Largest bar diameter [mm]."""
@@ -143,17 +97,21 @@ class ColumnDetail:
         doc.draw_stirrup(0, 0, self.b, self.h, self.cover, self.db_stirrup)
 
         # Longitudinal bars
-        db_main = self.bar_diameter()
-        for x, y in self._bar_positions:
-            doc.draw_rebar_circle(x, y, db_main, layer=Layer.REBAR)
+        for x, y, db in self._bar_layout:
+            doc.draw_rebar_circle(x, y, db, layer=Layer.REBAR)
 
         # Labels
         doc.text((self.b / 2 - 20, -15), self.label, height=5, layer=Layer.TEXT)
         doc.text((self.b / 2 - 30, -22),
-                 f"{self._total_bars}Ø{int(db_main)}  ρ={self.rho()*100:.2f}%",
+                 f"{bars_label(self.bars)}  ρ={self.rho()*100:.2f}%",
                  height=4, layer=Layer.TEXT)
         doc.text((self.b / 2 - 25, -29),
                  f"fc={self.fc} MPa  fy={self.Fy} MPa",
+                 height=3.5, layer=Layer.TEXT)
+
+        sep = (f"c/{self.s_stirrup:g}" if self.s_stirrup is not None
+               else "SEPARACION SIN DEFINIR")
+        doc.text((self.b / 2 - 25, -36), f"Cerco Ø{self.db_stirrup:g} {sep}",
                  height=3.5, layer=Layer.TEXT)
 
         # Cover dimension line
@@ -175,6 +133,7 @@ class ColumnDetail:
             "n_bars": self._total_bars,
             "db_main_mm": self.bar_diameter(),
             "db_stirrup_mm": self.db_stirrup,
+            "s_stirrup_mm": self.s_stirrup,
             "As_mm2": round(self.as_total(), 1),
             "rho_pct": round(self.rho() * 100, 3),
             "Ag_mm2": self.b * self.h,

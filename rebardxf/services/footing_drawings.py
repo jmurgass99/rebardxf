@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 @dataclass
 class FootingPlanInput:
     """Entrada para :func:`draw_footing_plan`."""
-    footings: list[dict]  # cada dict: label,x,y,B,L,d,As_x,As_y,db?
+    footings: list[dict]  # cada dict: label,x,y,B,L,d,As_x,As_y,db?,
+    # y para comprobar resistencia: fc,Fy,N_u_kN,M_u_kNm,col_x_mm,col_y_mm
     column_size_mm: float = 400.0
     draw_rebar: bool = True
 
@@ -53,6 +54,8 @@ def draw_footing_plan(inp: FootingPlanInput, output_path: str | Path) -> dict[st
             s_max_override_mm=f.get("s_max_override_mm"),
             s_min_override_mm=f.get("s_min_override_mm"),
             s_commercial_step_mm=f.get("s_commercial_step_mm", 25.0),
+            N_u_kN=f.get("N_u_kN"), M_u_kNm=f.get("M_u_kNm"),
+            col_x_mm=f.get("col_x_mm"), col_y_mm=f.get("col_y_mm"),
         )
         for f in inp.footings
     ]

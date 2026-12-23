@@ -125,6 +125,8 @@ def draw_section_dxf(design: RCSectionDesign, output_path: str,
         raise ValueError("design sin barras: nada que dibujar")
 
     doc = ezdxf.new(dxfversion="R2018")
+    # Con otra escala las unidades ya no son reales: 0 = sin unidades
+    doc.header["$INSUNITS"] = {1.0: 4, 0.001: 6}.get(scale, 0)
     msp = doc.modelspace()
 
     # Capas
